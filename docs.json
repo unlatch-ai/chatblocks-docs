@@ -1,0 +1,122 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "maple",
+  "name": "Chatblocks",
+  "description": "An infinite canvas of vibe-coded blocks, connected to live data. Authored by people and agents.",
+  "colors": {
+    "primary": "#7ea864",
+    "light": "#8db854",
+    "dark": "#638549"
+  },
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "https://chatblocks.ai"
+  },
+  "favicon": "/favicon.svg",
+  "appearance": {
+    "default": "light",
+    "strict": true
+  },
+  "fonts": {
+    "family": "Inter",
+    "heading": {
+      "family": "Playfair Display",
+      "weight": 500
+    }
+  },
+  "icons": {
+    "library": "lucide"
+  },
+  "background": {
+    "color": {
+      "light": "#f4f1ea",
+      "dark": "#1c1c1a"
+    }
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "App",
+        "href": "https://chatblocks.ai"
+      }
+    ],
+    "primary": {
+      "type": "button",
+      "label": "Open Chatblocks",
+      "href": "https://chatblocks.ai/canvas"
+    }
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": ["index", "quickstart"]
+      },
+      {
+        "group": "Concepts",
+        "pages": [
+          "concepts/canvas-and-blocks",
+          "concepts/workspaces",
+          "concepts/plans-and-limits",
+          "concepts/audit-log"
+        ]
+      },
+      {
+        "group": "Authoring blocks",
+        "pages": [
+          "authoring/in-app-editor",
+          "authoring/via-agent",
+          "authoring/manifest",
+          "authoring/runtime",
+          "authoring/capabilities",
+          "authoring/widget"
+        ]
+      },
+      {
+        "group": "Connecting data",
+        "pages": [
+          "connecting-data/stripe",
+          "connecting-data/postgres",
+          "connecting-data/webhook",
+          "connecting-data/outbound-mcp",
+          "connecting-data/byok-keys"
+        ]
+      },
+      {
+        "group": "Scheduled runs",
+        "pages": [
+          "scheduled-runs/concepts",
+          "scheduled-runs/creating",
+          "scheduled-runs/preview-and-run-now"
+        ]
+      },
+      {
+        "group": "MCP server",
+        "pages": [
+          "mcp/setup",
+          "mcp/agent-created-canvases",
+          "mcp/platform-integrations",
+          "mcp/tool-reference",
+          "mcp/errors-and-limits"
+        ]
+      },
+      {
+        "group": "CLI",
+        "pages": ["cli/install", "cli/commands"]
+      },
+      {
+        "group": "Billing",
+        "pages": ["billing/plans", "billing/portal"]
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "x": "https://x.com/chatblocks_ai"
+    }
+  },
+  "search": {
+    "prompt": "Ask Chatblocks docs..."
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Chatblocks",
+  "description": "Agent-friendly hosted canvas platform for creating, building, publishing, and placing sandboxed web blocks through MCP.",
+  "folders": [
+    ".",
+    "integrations/agent-platforms"
+  ],
+  "excludeFolders": [
+    "node_modules",
+    ".next",
+    "dist",
+    "coverage",
+    "apps/web/src"
+  ],
+  "excludeFiles": [
+    "pnpm-lock.yaml"
+  ],
+  "rules": [
+    "Prefer the hosted MCP endpoint at https://chatblocks.ai/api/mcp/v1 over scraping the Chatblocks web UI.",
+    "For human-first setup, connect with a workspace-scoped cb_live_* key in the Authorization bearer header.",
+    "For agent-first setup, call POST https://chatblocks.ai/api/agent/bootstrap with humanEmail, use the returned temporary MCP key, and send the returned claimUrl to the human.",
+    "Do not put secrets, private tokens, private customer data, or credentials into public block source or rendered output.",
+    "Use blocks.init, blocks.setFiles, blocks.build, blocks.publish, and placements.create for the standard authoring loop."
+  ]
+}

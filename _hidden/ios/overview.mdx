@@ -1,0 +1,86 @@
+---
+title: iOS app (Hidden)
+description: Native iOS shell with WKWebView canvas viewer. Code shipped Phases 3–4; pending on-device TestFlight verification before this section unhides.
+hidden: true
+---
+
+<Warning>
+**Pre-verification.** The iOS code shipped via PRs #51–#55 (Phase 3 native shell, Phases 4A–4D widget + push + morning brief), but the on-device end-to-end paths — APNs silent push delivery, widget refresh, morning-brief composition — have **not been verified on a physical device via TestFlight** yet. Treat the pages in this section as a reference to the current implementation, not a "use these features" guide. They unhide once a TestFlight soak confirms the pipeline actually delivers.
+</Warning>
+
+## What ships in the iOS app
+
+The iOS app at `apps/ios/` is a thin native shell around the web canvas. It is **not** a re-implementation of the canvas surface — the canvas itself is still the web app, embedded in a `WKWebView`. Native code wraps it with a canvas list, settings, push registration, and a widget extension.
+
+Two coexisting auth systems both resolve to the same `authUserId` (the Better Auth user record):
+
+- **JSON API surface** — `mobileSessions` Bearer tokens minted via `/api/mobile/auth/exchange`, then attached on every request from `MobileAPIClient`. This is what the native code uses to fetch the canvas list, push tokens, morning-brief settings, etc.
+- **WKWebView canvas viewer** — a separate persistent Better Auth web session, signed in via Google inside the WebView. Cookies persist in `WKWebsiteDataStore.default()` across canvas opens. One-time UX cost on first install.
+
+## Mobile API routes
+
+All Bearer-authed against `mobileSessions`:
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/mobile/auth/start` | Begin device-flow handoff with the web app |
+| `POST /api/mobile/auth/exchange` | Exchange device-flow code for a `mobileSessions` token |
+| `GET /api/mobile/me` | Resolve the current `authUserId` + profile |
+| `POST /api/mobile/logout` | Revoke the current `mobileSessions` row |
+| `GET /api/mobile/canvases` | Flat canvas list across all member workspaces |
+| `GET /api/mobile/canvases/:id` | Single canvas detail (member-gated) |
+| `GET /api/mobile/widget-blocks` | Widget-eligible blocks (Phase 4A+) |
+| `POST /api/mobile/push-token` | Upload APNs device token (Phase 4C+) |
+| `POST /api/mobile/morning-brief` | Persist morning-brief settings (Phase 4D+) |
+
+## Surfaces
+
+Concrete files under `apps/ios/`:
+
+- **`CanvasListView`** (`Chatblocks/Features/Canvas/CanvasListView.swift`) — flat list across all member workspaces, pull-to-refresh, in-memory cache via `CanvasService` (`@Observable`).
+- **`CanvasDetailView` → `CanvasWebView`** (`Chatblocks/Features/Canvas/`) — wraps `/canvas/<id>?platform=ios`. The web side reads the `platform` query param, sets a `cb_platform=ios` cookie, then `(app)/layout.tsx` skips `<AppHeader>` and the canvas page bypasses `<DesktopOnly>` so the canvas renders cleanly inside the WebView.
+- **`SettingsMenuView`** (`Chatblocks/Features/Settings/SettingsMenuView.swift`) — profile + sign-out + dashboard/theme links + morning-brief toggle. The old Page-cache UI is gone.
+
+## Convex queries serving the JSON routes
+
+The mobile HTTP routes are thin wrappers over internalQueries that take `authUserId` explicitly (no Better Auth gating in the function — the Bearer-auth check at the HTTP layer is the trust boundary):
+
+- `canvases.listForMobile({ authUserId })` — fans across `workspaceMembers`, returns a flat list with workspace badge data
+- `canvases.getForMobile({ canvasId, authUserId })` — member-gated canvas detail
+- `blocks.listWidgetEnabledForMobile({ authUserId })` — widget surface, see [widgets](/_hidden/ios/widgets)
+- `profiles._setMorningBriefSettingsForUser` — morning-brief settings persistence, see [morning-brief](/_hidden/ios/morning-brief)
+
+## Phase history
+
+| Phase | Ships | PR |
+| --- | --- | --- |
+| **3** | Native shell — `CanvasListView`, `CanvasDetailView`, `CanvasWebView`, `SettingsMenuView`, `mobileSessions` auth, JSON API routes | #51 |
+| **4A** | Widget extension bones — one template × one theme × `.systemSmall`, sync pipeline, `WidgetSyncService` | #52 |
+| **4B** | Full widget grid — 6 templates × 5 themes × 3 sizes, `WidgetIntents` config, `<WidgetPanel>` editor | #53 |
+| **4C** | APNs silent push — `PushNotificationService`, server-side `notifyBlockWidgetUpdated`, end-to-end refresh on widget data write | #54 |
+| **4D** | Morning brief — daily visible push, settings persistence, 1-min cron, deterministic formatter | #55 |
+
+Phase 5 (Slack + email digest) was dropped — iOS push + widget cover the consumption surface that 5 would have covered.
+
+## What's not in v1 (deferred)
+
+- **Block-detail deep-linking from tap-through** of morning brief — opens the canvas list, not the specific block. See [morning-brief](/_hidden/ios/morning-brief).
+- **Notification Service Extension** for late-bound content rewriting. See [morning-brief](/_hidden/ios/morning-brief).
+- **BYOK narrative preamble** on morning brief — substrate exists from Phase 2D-1/2D-2 but not wired into the composer. See [morning-brief](/_hidden/ios/morning-brief).
+- **Widget animation** — theme identity in v1 is static. See [widgets](/_hidden/ios/widgets).
+- **`chart` template render on iOS** — accepted by the manifest schema, but falls back to metric on the device. See [widgets](/_hidden/ios/widgets).
+- **Sign-out token cleanup** — APNs returns 410 on the next push attempt and the row deletes; tokens linger until then. See [push](/_hidden/ios/push).
+
+## Read more
+
+<CardGroup cols={3}>
+  <Card title="Widgets" icon="grid-2" href="/_hidden/ios/widgets">
+    6 templates × 5 themes × 3 sizes
+  </Card>
+  <Card title="APNs silent push" icon="bell" href="/_hidden/ios/push">
+    Widget refresh within seconds of any write
+  </Card>
+  <Card title="Morning brief" icon="sun" href="/_hidden/ios/morning-brief">
+    Daily visible push at user-configured time
+  </Card>
+</CardGroup>

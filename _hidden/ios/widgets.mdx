@@ -1,0 +1,123 @@
+---
+title: iOS widgets (Hidden)
+description: Widget extension with 6 templates × 5 themes × 3 sizes. Pre-verification.
+hidden: true
+---
+
+<Warning>
+**Pre-verification.** Widget code shipped in Phase 4A (single template) and Phase 4B (full grid), but timeline-reload behavior plus end-to-end render fidelity on a physical device have **not been verified** yet. The on-device soak — install the widget, configure via long-press, observe an actual data refresh — is still pending.
+</Warning>
+
+## Surface
+
+Phase 4B ships:
+
+- **6 templates:** metric, sparkline, status, list, progress, text. `chart` exists in the manifest schema but iOS render is deferred — the widget falls back to the metric template if it receives `chart`.
+- **5 themes:** modern (default), splitFlap, terminal, newspaper, pastel.
+- **3 sizes:** `.systemSmall`, `.systemMedium`, `.systemLarge`.
+
+The template × theme × size matrix is exhaustive — every combination renders.
+
+## Templates
+
+Each template has its own data schema, defined in `@chatblocks/shared` as a Zod schema and mirrored as a Swift `Codable` struct in `apps/ios/Shared/WidgetModels.swift`:
+
+| Template | Renders | Data schema sketch |
+| --- | --- | --- |
+| **metric** | A big number with a label | `{ value: string, label: string, delta?: string }` |
+| **sparkline** | A line chart with a current value | `{ value, label, points: number[] }` |
+| **status** | A traffic-light dot + status text | `{ status: "ok" \| "warn" \| "down", label }` |
+| **list** | A short ranked list | `{ title, items: { label, value? }[] }` |
+| **progress** | A progress bar + label | `{ value: number, max: number, label }` |
+| **text** | Free-form short copy | `{ title?, body }` |
+
+The exact field set lives in `packages/shared/src/widget/templates.ts`. Treat that as ground truth.
+
+## Themes
+
+Theme identity in v1 comes from typography + palette + corner radius + background style (`apps/ios/ChatblocksWidget/Themes/`). Five themes:
+
+- **modern** — clean sans-serif, generous corner radius, paper background. Default.
+- **splitFlap** — mechanical-board aesthetic, monospace, dark plates.
+- **terminal** — green-on-black monospace, no padding, "I am a console" energy.
+- **newspaper** — serif headlines, ruled lines, off-white paper.
+- **pastel** — soft tinted backgrounds with rounded sans typography.
+
+Animation is **deferred** to a polish pass — these themes are static in v1.
+
+## Configuration
+
+End-users configure widgets via the system widget chrome:
+
+1. Add the Chatblocks widget to the home screen.
+2. **Long-press the widget → "Edit Widget"** opens the `WidgetIntents`-driven config sheet.
+3. Pick a **block** from the list of widget-eligible blocks in the user's workspaces.
+4. Optionally override the **theme** — the picker includes a "Use block default" sentinel that resolves at render time as `intent override ?? block.theme ?? .modern`.
+
+`WidgetIntents` lives at `apps/ios/ChatblocksWidget/WidgetIntents.swift`. It implements the `AppIntents` API so the picker is rendered natively by iOS.
+
+## Web-side: enabling a block for widgets
+
+In the block editor, the **"Widget"** toolbar button opens `<WidgetPanel>` (`apps/web/src/components/block-editor/widget-panel.tsx`). The panel exposes:
+
+- A toggle: include this block in the widget surface?
+- A template picker (metric / sparkline / status / list / progress / text).
+- A theme picker (one of the five, plus an "unset" option that lets the iOS-side intent decide).
+- A JSON editor for sample widget data. The JSON is **validated client-side** against the chosen template's Zod schema from `@chatblocks/shared` before save is enabled.
+
+Saving calls `api.blocks.updateBlockWidget`, which writes `manifest.widget` on the block doc.
+
+## Wire format
+
+The `widget.data` field is JSON-stringified server-side as `dataJson: string` (instead of a typed union):
+
+```json
+{
+  "blockId": "kg2x9...",
+  "template": "metric",
+  "theme": "modern",
+  "dataJson": "{\"value\":\"$12,420\",\"label\":\"MRR\"}"
+}
+```
+
+iOS stores the string verbatim and the template view re-parses on render via `block.decodeData(as: MetricData.self)`. This avoids forcing a typeless union into the Swift `Codable` surface — each template view knows exactly which struct it decodes into.
+
+The server **always** returns a `theme` on the wire (`/api/mobile/widget-blocks` fills `"modern"` if the block manifest omits it), so iOS code never has to handle a missing theme.
+
+## Sync pipeline
+
+```
+blocks.listWidgetEnabledForMobile  (Convex internalQuery, authUserId)
+            ↓
+GET /api/mobile/widget-blocks      (HTTP, Bearer-authed)
+            ↓
+MobileAPIClient.getWidgetBlocks()
+            ↓
+WidgetSyncService.sync()           (writes Shared/CanvasWidgetStore.swift)
+            ↓
+WidgetCenter.shared.reloadAllTimelines()
+```
+
+`CanvasWidgetStore` persists to the app group container so the widget extension process (separate from the main app process) can read it. The extension reads via `CanvasWidgetStore.firstWidgetBlock()` (Phase 4A heuristic; in 4B+ the chosen block id comes from the `WidgetIntents` config).
+
+Sync triggers:
+
+- App launch when authed.
+- After `CanvasService.refresh()`.
+- On every silent push (Phase 4C — see [push](/_hidden/ios/push)).
+
+Sign-out clears `CanvasWidgetStore` and reloads the widget so it falls back to "Open Chatblocks to sync."
+
+## Schema
+
+The `manifest.widget` sub-doc on a `blocks` row:
+
+```ts
+type ChatblocksWidget = {
+  template: "metric" | "sparkline" | "status" | "list" | "progress" | "text" | "chart"
+  theme?: "modern" | "splitFlap" | "terminal" | "newspaper" | "pastel"
+  data: unknown // shape depends on template; validated against per-template Zod schema
+}
+```
+
+`template: "chart"` is accepted by the schema (and may be useful for non-iOS surfaces) but iOS will render it as metric for v1.

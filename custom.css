@@ -1,0 +1,73 @@
+/* Chatblocks warm-paper overrides for Mintlify */
+
+:root {
+  --cb-canvas: #f4f1ea;
+  --cb-chrome: #fcfbf7;
+  --cb-chrome-line: #e4dfcf;
+  --cb-block-bg: #fdfbf5;
+  --cb-block-border: #e9e4d5;
+  --cb-paper-shadow: #d9d3c1;
+  --cb-grid-dot: #d8d3c6;
+  --cb-ink: #1c1c1a;
+  --cb-ink-soft: #5a5a55;
+  --cb-matcha: #7ea864;
+  --cb-matcha-dark: #638549;
+}
+
+body {
+  background-color: var(--cb-canvas);
+  background-image: radial-gradient(
+    circle,
+    var(--cb-grid-dot) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  color: var(--cb-ink);
+}
+
+#navbar {
+  background: var(--cb-chrome) !important;
+  border-bottom: 1px solid var(--cb-chrome-line);
+}
+
+#sidebar {
+  background: var(--cb-chrome) !important;
+  border-right: 1px solid var(--cb-chrome-line);
+}
+
+#content-container,
+.content-container,
+main {
+  background: transparent;
+}
+
+footer {
+  background: var(--cb-chrome) !important;
+  border-top: 1px solid var(--cb-chrome-line);
+  color: var(--cb-ink-soft);
+}
+
+/* Paper-chip feel on code blocks and callouts */
+pre,
+code {
+  border-color: var(--cb-block-border) !important;
+}
+
+.card,
+[class*="Callout"],
+[class*="callout"] {
+  border-color: var(--cb-block-border) !important;
+}
+
+/* Primary CTA — matcha chip shadow */
+a[class*="primary"],
+button[class*="primary"],
+[class*="PrimaryButton"] {
+  box-shadow: 0 2px 0 var(--cb-matcha-dark);
+}
+
+/* Sidebar active link */
+#sidebar a[aria-current="page"],
+#sidebar a[data-active="true"] {
+  color: var(--cb-matcha-dark);
+}

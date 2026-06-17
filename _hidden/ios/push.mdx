@@ -1,0 +1,82 @@
+---
+title: iOS APNs silent push (Hidden)
+description: Silent push refreshes the widget within seconds of any widget data write. Pre-verification.
+hidden: true
+---
+
+<Warning>
+**Pre-verification.** The full path — Convex action signs an ES256 JWT, HTTP/2 POST to APNs, iOS `AppDelegate.didReceiveRemoteNotification` fires, widget timeline reloads — has **not been observed end-to-end on a physical device** yet. Note also that during the v1.1 shakedown, a one-line `setAdminAuth` fix in commit `973fe75` repaired the Convex admin-auth bug that had been silently breaking the push-token registration internalMutation since 2C-1. That fix is now in main; on-device verification still needs to confirm pushes actually deliver to a device.
+</Warning>
+
+## Goal
+
+Silent push refreshes the widget **within seconds** of any `manifest.widget` write — connector refresh, MCP write, or web edit — instead of waiting on the 15-minute `WidgetKit` timeline budget.
+
+## End-to-end mechanism (Phase 4C)
+
+### 1. Device registration
+
+The iOS app registers with APNs at every authed launch via `PushNotificationService.registerIfNeeded()` (`apps/ios/Chatblocks/Core/Services/PushNotificationService.swift`).
+
+The device token uploads to `POST /api/mobile/push-token` (Bearer-authed), which upserts into the `pushDeviceTokens` table. The row is **keyed by token** (not by `authUserId`), which handles device-handoff cleanly: the same physical device signed into a different account just overwrites the row's `authUserId` field.
+
+No notification permission is requested for silent push — `content-available: 1` does not display an alert, and iOS allows `registerForRemoteNotifications()` without prompting. The morning-brief surface introduces a separate `.alert`/`.sound` permission flow.
+
+### 2. Server-side notify
+
+`notifyBlockWidgetUpdated(ctx, blockId)` in `convex/lib/push.ts` is called from every code path that writes `manifest.widget`:
+
+- `dataSources/refresh._mutateBlockWidgetData` — covers all four connectors (Stripe, Postgres, Webhook, outbound MCP)
+- `mcp/writes.mcpSetWidgetData` — agent writes via the hosted MCP server
+- `blocks.updateBlockWidget` — web editor "Save widget" action
+
+The helper schedules `internal.push.sendBlockUpdate` — a `"use node"` action that:
+
+1. Looks up the block's `workspaceId`.
+2. Fans out to every member via `workspaceMembers.listAuthUserIdsForWorkspace`.
+3. Resolves device tokens via `pushDeviceTokens.listForAuthUsers`.
+4. Signs an ES256 JWT (cached ~50 minutes via `jose`) from the APNs auth key.
+5. POSTs to `api.push.apple.com` (or `.sandbox` based on `APNS_ENVIRONMENT`) over HTTP/2 with `apns-collapse-id: <blockId>` so a flurry of writes against the same block collapses into a single delivered notification on Apple's side.
+
+### 3. iOS receive
+
+```
+AppDelegate.didReceiveRemoteNotification
+  → PushNotificationService.handleSilentPush
+  → WidgetSyncService.sync()
+  → WidgetCenter.shared.reloadAllTimelines()
+```
+
+`AppDelegate` lives at `apps/ios/Chatblocks/App/AppDelegate.swift`; `PushNotificationService` and `WidgetSyncService` live at `apps/ios/Chatblocks/Core/Services/`.
+
+## Token lifecycle
+
+- **410 Gone** responses from APNs cause the row in `pushDeviceTokens` to be deleted automatically (server-side cleanup inside `sendBlockUpdate`).
+- **Stale tokens** self-heal: the next time the app launches authed, `PushNotificationService.registerIfNeeded()` re-uploads, replacing the deleted row.
+- **Sign-out cleanup** is deferred — for v1, a signed-out device's token lingers until APNs returns 410 on the next push attempt. Acceptable since silent pushes carry no visible payload.
+
+## Required Convex env vars
+
+Set via `npx convex env set <name> <value> --prod`:
+
+| Var | Notes |
+| --- | --- |
+| `APNS_KEY_ID` | Apple-issued auth key ID (10 chars) |
+| `APNS_TEAM_ID` | Apple Developer team ID |
+| `APNS_KEY_P8` | The full `.p8` private key contents, multi-line PEM. Use `convex env set APNS_KEY_P8 "$(cat AuthKey_XXX.p8)"` |
+| `APNS_BUNDLE_ID` | `io.chatblocks.app` |
+| `APNS_ENVIRONMENT` | `development` for TestFlight/Debug, `production` for App Store |
+
+<Warning>
+**The `aps-environment` entitlement on the iOS side MUST match `APNS_ENVIRONMENT` on the Convex side.** If they disagree (e.g. `production` entitlement vs `development` env, or vice versa), Apple silently drops 100% of pushes with no error to the sender and nothing in the device logs. This is the single most common APNs misconfiguration; verify the pair before assuming a code-level bug.
+</Warning>
+
+## Rate limits
+
+Apple silently throttles silent pushes (`content-available: 1` without an alert) when a device receives too many in a short window — exact rates are undocumented but anecdotally somewhere around a few per hour per device under sustained pressure. The 15-min `WidgetKit` timeline budget remains the safety net for any silently-dropped pushes.
+
+`apns-collapse-id: <blockId>` (set per request) also helps here: rapid-fire writes to the same widget block collapse on Apple's side into a single delivered notification, which both reduces throttling risk and matches the user-facing semantics ("the widget should reflect the latest state").
+
+## Test seam
+
+`convex/push.ts` exports `__pushModule.sendApns` so vitest can `vi.spyOn` it in unit tests. Convex action arg validation rejects function values, which is why the `__testSend`-as-arg pattern used in earlier connectors does not work for this action.

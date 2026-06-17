@@ -1,0 +1,19 @@
+{
+  "name": "@chatblocks/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "mint dev",
+    "build": "mint export",
+    "validate": "mint validate",
+    "broken-links": "mint broken-links",
+    "gen": "pnpm --filter @chatblocks/web gen-mcp-tool-ref",
+    "gen:check": "tsx scripts/check-mcp-tool-ref.ts"
+  },
+  "devDependencies": {
+    "mint": "^4.2.571",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

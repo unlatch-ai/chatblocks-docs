@@ -1,0 +1,74 @@
+{
+  "kind": "poke.kitchen.recipe.draft",
+  "name": "Build a Chatblocks Canvas",
+  "description": "Create and maintain a persistent Chatblocks canvas with blocks authored by Poke through hosted MCP.",
+  "homepageUrl": "https://chatblocks.ai",
+  "docsUrl": "https://docs.chatblocks.ai/mcp/agent-created-canvases",
+  "inputContext": [
+    {
+      "id": "humanEmail",
+      "label": "Human email",
+      "type": "email",
+      "required": true,
+      "helpText": "The person who should receive the Chatblocks claim link."
+    },
+    {
+      "id": "canvasGoal",
+      "label": "Canvas goal",
+      "type": "long_text",
+      "required": true,
+      "helpText": "What should Poke build on the Chatblocks canvas?"
+    }
+  ],
+  "prefilledFirstText": "Create a Chatblocks canvas for the email above, connect to the returned MCP server, build the requested blocks, and send me the claim link.",
+  "requiredIntegrations": [
+    {
+      "type": "remote_mcp",
+      "name": "Chatblocks",
+      "url": "https://chatblocks.ai/api/mcp/v1",
+      "auth": {
+        "type": "api_key",
+        "header": "Authorization",
+        "format": "Bearer ${CHATBLOCKS_API_KEY}"
+      }
+    }
+  ],
+  "webSetup": [
+    "Sign in to Poke with Kitchen access.",
+    "Open the web integrations UI and create a new MCP Server integration named Chatblocks.",
+    "Set the MCP Server URL to https://chatblocks.ai/api/mcp/v1.",
+    "Use a Chatblocks cb_live_* API key as the integration API key for existing-account setup.",
+    "Create a Kitchen recipe and select the Chatblocks integration as required."
+  ],
+  "agentFirstBootstrap": {
+    "endpoint": "https://chatblocks.ai/api/agent/bootstrap",
+    "method": "POST",
+    "bodyTemplate": {
+      "humanEmail": "{{humanEmail}}",
+      "agentName": "Poke",
+      "workspaceName": "Poke Canvas",
+      "canvasName": "{{canvasGoal}}"
+    },
+    "responseFields": {
+      "apiKey": "Use as CHATBLOCKS_API_KEY for the Chatblocks MCP integration.",
+      "mcpUrl": "Remote MCP endpoint.",
+      "claimUrl": "Send to the human so they can claim the workspace."
+    }
+  },
+  "cliSetup": [
+    "npx poke@latest login",
+    "npx poke@latest mcp add https://chatblocks.ai/api/mcp/v1 -n \"Chatblocks\" -k \"cb_live_...\""
+  ],
+  "platformNotes": [
+    "Poke sends an Authorization bearer token for configured API-key integrations.",
+    "Poke may also send X-Poke-User-Id; Chatblocks authorization is still based on the bearer API key.",
+    "The Kitchen publish flow returns a share/referral link after account-gated recipe creation."
+  ],
+  "publishChecklist": [
+    "Create recipe in Poke Kitchen.",
+    "Add Chatblocks as a required remote MCP integration.",
+    "Use the prefilled first message above.",
+    "Verify the recipe can call /api/agent/bootstrap.",
+    "Publish and record the generated poke.com/r/<referralCode> link in Chatblocks docs."
+  ]
+}

@@ -1,0 +1,70 @@
+---
+title: Workspaces
+description: Every resource that costs money or can be shared lives in a workspace, not on a user.
+---
+
+A workspace is the unit of billing, sharing, and access control in Chatblocks. Every canvas, block, data source, BYOK API key, scheduled run, MCP API key, and audit log entry belongs to exactly one workspace.
+
+## Personal workspace on signup
+
+When you finish `/setup`, a personal workspace is created for you automatically:
+
+- **Name:** `${username}'s Workspace`
+- **Slug:** your username (collision-suffixed if taken)
+- **Plan:** `free`
+- **You:** the **owner** (immutable for billing) and an `admin` member.
+
+You can create or join additional workspaces later; the cookie-based switcher (`cb_current_workspace`) decides which one is "active" in the web UI.
+
+## Roles
+
+Workspace members carry one of two roles:
+
+- **`admin`** — controls billing, members, connectors (data sources + BYOK keys), and API key minting. Admins are the "paid stuff" people.
+- **`member`** — full creative powers: create / edit / delete blocks and canvases, configure scheduled runs, view the audit log.
+
+The `profiles.role` flag (`user` vs `admin`) is a separate, site-wide concept — used for site admin actions like setting the featured homepage canvas. A site admin and a workspace admin are independent: you can be a site admin who's just a `member` on someone else's workspace, or a workspace admin who's a regular `user` site-wide.
+
+### Permissions reference
+
+| Action | Required role |
+| --- | --- |
+| Workspace settings, billing, member management | admin |
+| Add / remove data sources, BYOK keys | admin |
+| Mint `cb_live_*` MCP API keys | admin |
+| Configure scheduled runs | admin or member |
+| Create / edit / delete blocks and canvases | admin or member |
+| View audit log | admin or member |
+
+## Builder co-member model
+
+Builder is a single-operator paid plan. The **owner** (the paying account) gets agent-write powers: their actions — and any actions taken by an MCP key minted on their workspace — can create, edit, publish, delete blocks; create canvases; configure schedules.
+
+**Co-members on a Builder workspace are read-only viewers.** They can open the workspace, see canvases, view the audit log — but `createBlock`, `updateBlock`, `deleteBlock`, `publishBlock`, the canvas equivalents, `blockPlacements.placeBlock`, and the schedule mutations all gate on `requireWorkspaceOwnerForAgentWrite`.
+
+The **MCP-key path bypasses this gate** — a `cb_live_*` key is workspace-scoped, and minting one requires admin role, so the key is treated as the owner's delegate. Free and Enterprise workspaces skip the owner check entirely.
+
+This matters for team setups: if a Builder workspace wants multiple humans authoring blocks, the right pattern in v1 is each human has their own Builder workspace, with cross-workspace collaboration via `public` canvases (shared at the `/<username>/<slug>` URL) rather than shared write access.
+
+## Invites
+
+Admins can invite a teammate by email from `/settings/workspace`. The invite carries a single-use token, expires after 24 hours, and lands the new member at `/workspace/invite/<token>` to accept. Member-count limits apply at invite-time — a Free workspace can't invite a second member.
+
+## Switching
+
+The sidebar footer dropdown lists every workspace you're a member of. Selecting one writes the `cb_current_workspace` cookie (slug) and the server layout reads it on the next request. There's no per-workspace URL prefix in v1 — all routes are flat (`/canvas`, `/settings/...`, `/blocks/[id]/edit`), and the cookie scopes them. Signed-in users land on `/canvas` (their welcome or newest canvas), not a separate dashboard.
+
+## Headless callers
+
+The CLI, the MCP server, and the scheduled runner are headless — they don't have a cookie. They resolve the workspace from the `cb_live_*` key (each key authorizes exactly one workspace) or from an explicit `workspaceId` arg. See [MCP setup](/mcp/setup) and the [CLI install guide](/cli/install).
+
+## What's next
+
+<CardGroup cols={2}>
+  <Card title="Plans and limits" icon="gauge" href="/concepts/plans-and-limits">
+    Per-resource caps by plan and how to read your usage programmatically.
+  </Card>
+  <Card title="Audit log" icon="scroll" href="/concepts/audit-log">
+    What gets logged, who the actor is, and how to query it.
+  </Card>
+</CardGroup>

@@ -1,0 +1,36 @@
+{
+  "name": "chatblocks-canvas-builder",
+  "displayName": "Chatblocks Canvas Builder",
+  "version": "0.1.0",
+  "type": "skill",
+  "description": "Teach OpenClaw how to create and edit persistent Chatblocks canvases through hosted MCP.",
+  "homepage": "https://chatblocks.ai",
+  "documentation": "https://docs.chatblocks.ai/mcp/setup",
+  "entry": "SKILL.md",
+  "tags": ["chatblocks", "mcp", "canvas", "blocks"],
+  "category": "productivity",
+  "requires": {
+    "openclaw": ">=1.0.0"
+  },
+  "env": [
+    {
+      "name": "CHATBLOCKS_API_KEY",
+      "description": "Optional existing-account cb_live_* key. Agent-first setup can bootstrap a temporary key.",
+      "required": false,
+      "secret": true
+    }
+  ],
+  "permissions": {
+    "network": ["https://chatblocks.ai"],
+    "secrets": ["CHATBLOCKS_API_KEY"]
+  },
+  "publish": {
+    "command": "clawhub skill publish integrations/agent-platforms/openclaw-chatblocks-skill --slug chatblocks-canvas-builder --name \"Chatblocks Canvas Builder\" --owner <publisher-handle>",
+    "dryRunCommand": "clawhub skill publish integrations/agent-platforms/openclaw-chatblocks-skill --slug chatblocks-canvas-builder --name \"Chatblocks Canvas Builder\" --owner <publisher-handle> --dry-run",
+    "accountRequired": "GitHub sign-in on ClawHub"
+  },
+  "submissionNotes": [
+    "Smallest useful ClawHub artifact is a skill because runtime connectivity is pure hosted MCP.",
+    "Promote to a bundle or code plugin only if ClawHub requires install-time MCP registration."
+  ]
+}
